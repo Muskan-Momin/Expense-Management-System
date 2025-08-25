@@ -1,0 +1,176 @@
+<!-- dashboard.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Management System - Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="dashboard">
+    <h3>Welcome, <span id="username"></span></h3>
+    <button onclick="showCreateEntry()">Create Entry</button>
+    <button onclick="showViewEntry()">View Entries</button>
+    <button onclick="logout()">Logout</button>
+
+    <div id="create-entry" style="display:none;">
+      <h3>Create Expense</h3>
+      <label>Date:</label><input type="date" id="date"><br>
+      <label>Category:</label>
+      <select id="category" onchange="handleCategoryChange()">
+        <option value="">Select</option>
+        <option value="travel">Travel</option>
+        <option value="food">Food</option>
+      </select><br>
+
+      <div id="travel-fields" style="display:none;">
+        <label>Type of Vehicle:</label>
+        <select id="vehicle">
+          <option value="bike">Bike</option>
+          <option value="car">Car</option>
+          <option value="cab">Cab</option>
+          <option value="rickshaw">Rickshaw</option>
+        </select><br>
+        <label>From:</label><input type="text" id="from"><br>
+        <label>To:</label><input type="text" id="to"><br>
+      </div>
+
+      <div id="food-fields" style="display:none;">
+        <!-- You can add food-specific fields here -->
+      </div>
+
+      <label>Total Cost:</label><input type="number" id="totalCost"><br>
+      <button onclick="submitEntry()">Submit</button>
+    </div>
+
+    <div id="view-entry" style="display:none;">
+      <h3>Your Entries</h3>
+      <div id="entries"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = 'https://k3ouaux2m4.execute-api.ap-northeast-3.amazonaws.com';
+    // Show user name from localStorage
+    const userName = localStorage.getItem('userName');
+    const userEmail = localStorage.getItem('userEmail');
+    const usernameSpan = document.getElementById('username');
+
+    if (!userEmail) {
+      // User not logged in
+      window.location.href = 'index.html';
+    } else {
+      usernameSpan.textContent = userName || 'User';
+    }
+
+    function logout() {
+      localStorage.removeItem('userName');
+      localStorage.removeItem('userEmail');
+      window.location.href = 'index.html';
+    }
+
+    function showCreateEntry() {
+      document.getElementById('create-entry').style.display = 'block';
+      document.getElementById('view-entry').style.display = 'none';
+    }
+
+    async function showViewEntry() {
+    document.getElementById('view-entry').style.display = 'block';
+    document.getElementById('create-entry').style.display = 'none';
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/get_expenses?user_email=${encodeURIComponent(userEmail)}`);
+      if (!res.ok) {
+        throw new Error(`Error fetching entries: ${res.status}`);
+      }
+
+      const data = await res.json();
+      const entries = data.expenses || [];
+      const entriesDiv = document.getElementById('entries');
+      entriesDiv.innerHTML = ''; // Clear previous entries
+
+      if (entries.length === 0) {
+        entriesDiv.innerHTML = '<p>No entries found.</p>';
+        return;
+      }
+
+      entries.forEach(entry => {
+        const entryDiv = document.createElement('div');
+        entryDiv.classList.add('entry-card');
+        entryDiv.innerHTML = `
+          <p><strong>Date:</strong> ${entry.date}</p>
+          <p><strong>Category:</strong> ${entry.category}</p>
+          <p><strong>Amount:</strong> ₹${entry.amount}</p>
+          <p><strong>Description:</strong> ${entry.description}</p>
+        `;
+        entriesDiv.appendChild(entryDiv);
+      });
+
+    } catch (error) {
+      console.error('Fetch error:', error);
+      alert('Failed to fetch entries. Please try again later.');
+    }
+  }
+
+    function handleCategoryChange() {
+      const category = document.getElementById('category').value;
+      const travelFields = document.getElementById('travel-fields');
+      const foodFields = document.getElementById('food-fields');
+
+      travelFields.style.display = category === 'travel' ? 'block' : 'none';
+      foodFields.style.display = category === 'food' ? 'block' : 'none';
+    }
+
+    async function submitEntry() {
+    const date = document.getElementById('date').value;
+    const category = document.getElementById('category').value;
+    const amount = document.getElementById('totalCost').value;
+
+    const vehicle = document.getElementById('vehicle')?.value;
+    const from = document.getElementById('from')?.value;
+    const to = document.getElementById('to')?.value;
+
+    let description = '';
+
+    if (category === 'travel') {
+      description = `Travel by ${vehicle} from ${from} to ${to}`;
+    } else if (category === 'food') {
+      description = 'Food expense';
+    }
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/add_expense`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_email: userEmail,
+          amount,
+          category,
+          date,
+          description,
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Server error: ${res.status}`);
+      }
+
+      const data = await res.json();
+      alert('Expense submitted successfully!');
+      console.log('Response:', data);
+
+      // Clear form fields
+      document.getElementById('date').value = '';
+      document.getElementById('category').value = '';
+      document.getElementById('totalCost').value = '';
+      handleCategoryChange(); // Hide travel/food fields
+
+    } catch (error) {
+      console.error('Error submitting expense:', error);
+      alert('Failed to submit expense. Please try again.');
+    }
+  }
+  </script>
+</body>
+</html>

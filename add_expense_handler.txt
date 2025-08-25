@@ -1,0 +1,36 @@
+import json
+import boto3
+import uuid
+from decimal import Decimal  # Import decimal module
+
+dynamodb = boto3.resource('dynamodb')
+expenses_table = dynamodb.Table('Expense')
+
+def lambda_handler(event, context):
+    try:
+        body = json.loads(event['body'])
+        user_email = body.get('user_email')
+        amount = body.get('amount')
+        category = body.get('category')
+        description = body.get('description', '')
+        date = body.get('date')
+
+        if not all([user_email, amount, category, date]):
+            return {'statusCode': 400, 'body': json.dumps({'message': 'Missing fields'})}
+
+        expense_id = str(uuid.uuid4())
+
+        # Convert amount to Decimal instead of float
+        expenses_table.put_item(Item={
+            'expense_id': expense_id,
+            'user_email': user_email,
+            'amount': Decimal(str(amount)),  # <-- use Decimal here
+            'category': category,
+            'description': description,
+            'date': date
+        })
+
+        return {'statusCode': 200, 'body': json.dumps({'message': 'Expense added'})}
+
+    except Exception as e:
+        return {'statusCode': 500, 'body': json.dumps({'message': str(e)})}
